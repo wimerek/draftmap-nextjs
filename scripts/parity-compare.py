@@ -36,23 +36,61 @@ def norm(h):
     h = re.sub(r'"buildId":"[^"]*"', '"buildId":"B"', h)
     return re.sub(r'\s+', ' ', h)
 
-def chunks(h):
-    return re.split(r'(?<=>)(?=<)|(?<=\\n)', h)
+def visible_text(h):
+    h = re.sub(r'<(script|style)\b.*?</\1>', ' ', h, flags=re.S)
+    h = re.sub(r'<[^>]+>', ' ', h)
+    return re.sub(r'\s+', ' ', h).strip()
 
-problems = []
+def head_tags(h):
+    tags = re.findall(r'<(?:meta|link)\b[^>]*>', h)
+    tags = [t for t in tags if 'stylesheet' not in t and 'preload' not in t and 'modulepreload' not in t]
+    title = re.findall(r'<title>(.*?)</title>', h, flags=re.S)
+    return sorted(norm(t) for t in tags) + title
+
+def ld_json(h):
+    return sorted(re.findall(r'<script type="application/ld\+json"[^>]*>(.*?)</script>', h, flags=re.S))
+
+def flight_rows(h):
+    """Decoded RSC payload, split into rows with ids removed, so chunk boundaries and row
+    numbering (which differ between streamed and prebuilt pages) do not matter."""
+    parts = []
+    for m in re.finditer(r'self\.__next_f\.push\(\[1,"((?:[^"\\]|\\.)*)"\]\)', h):
+        try: parts.append(json.loads('"' + m.group(1) + '"'))
+        except Exception: parts.append(m.group(1))
+    text = ''.join(parts)
+    for bid in set(re.findall(r'buildId"\s*:\s*"([^"]+)', text)):
+        text = text.replace(bid, 'BUILDID')
+    rows = [norm(re.sub(r'^[0-9a-f]+:', '', r)).strip() for r in text.split('\n')]
+    return sorted(r for r in rows if r and r != 'null')
+
+def first_diff(a, b, width=160):
+    for i, (x, y) in enumerate(zip(a, b)):
+        if x != y:
+            return f'at {i}: old=...{a[max(0,i-40):i+width]!r} new=...{b[max(0,i-40):i+width]!r}'
+    return f'length old={len(a)} new={len(b)}'
+
+CATS = ['text', 'head', 'jsonld', 'flight']
 
 def compare_route(route):
     so, bo = get(OLD + route)
     sn, bn = get(NEW + route)
     if so != sn:
-        return (route, f'status old={so} new={sn}')
+        return (route, ['status'], f'status old={so} new={sn}')
     if route == '/players':
         return None  # intentionally different: old is server-rendered per year, new is a static shell
-    if norm(bo) == norm(bn):
-        return None
-    a, b = chunks(norm(bo)), chunks(norm(bn))
-    d = [l for l in difflib.unified_diff(a, b, lineterm='', n=0) if not l.startswith(('---', '+++', '@@'))]
-    return (route, ' | '.join(x[:220] for x in d[:6]))
+    found, note = [], ''
+    for cat, f in (('text', visible_text), ('head', head_tags), ('jsonld', ld_json), ('flight', flight_rows)):
+        fo, fn = f(bo), f(bn)
+        if fo != fn:
+            found.append(cat)
+            if not note:
+                if isinstance(fo, list):
+                    so_, sn_ = set(fo), set(fn)
+                    only_old, only_new = sorted(so_ - sn_)[:1], sorted(sn_ - so_)[:1]
+                    note = f'{cat}: only-old={[x[:240] for x in only_old]} only-new={[x[:240] for x in only_new]}'
+                else:
+                    note = f'{cat}: ' + first_diff(fo, fn)
+    return (route, found, note) if found else None
 
 manifest = json.load(open(f'{REPO}/.next/prerender-manifest.json'))
 routes = sorted(r for r in manifest['routes'] if not r.startswith('/api') and not r.endswith('.rsc'))
@@ -65,8 +103,14 @@ with ThreadPoolExecutor(max_workers=12) as ex:
         if res: diffs.append(res)
         if (i + 1) % 500 == 0: print(f'  {i+1}/{len(routes)} compared, {len(diffs)} differ', flush=True)
 print(f'PAGES: {len(routes) - len(diffs)} identical, {len(diffs)} differ')
-for r, d in diffs[:15]:
-    print(f'  DIFF {r}: {d}')
+import collections
+by = collections.Counter(c for _, cs, _ in diffs for c in cs)
+print('  differ by category:', dict(by))
+shown = collections.Counter()
+for r, cs, d in diffs:
+    if shown[cs[0]] < 4:
+        shown[cs[0]] += 1
+        print(f'  DIFF [{",".join(cs)}] {r}: {d}')
 
 # ---- data files
 def jget(url):
