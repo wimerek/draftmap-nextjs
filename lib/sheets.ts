@@ -16,6 +16,7 @@ import searchIndex from '@/data/search-index.json'
 import { SeasonStats, StepScore, DisplaySeasonRow, PlayerOutcomeScore, normalizePosition, scoreAllFromSeasons, normalizeScoreDistribution, percentileWithinPool } from './scoring'
 import { CURRENT_DRAFT_YEAR } from './draftYears'
 import { Verdict, getVerdictMaturity, MoneyBand } from './verdict'
+import { readSnapshot, sheetTabUrl } from './sheetSource'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -263,7 +264,7 @@ function parseCSVLine(line: string): string[] {
  * Parse full CSV text into an array of row objects keyed by header.
  * Skips blank lines. Returns [] if fewer than 2 lines.
  */
-function parseCSV(text: string): SheetsRawRow[] {
+export function parseCSV(text: string): SheetsRawRow[] {
   const lines = text
     .split("\n")
     .map((l) => l.replace(/\r$/, ""))
@@ -373,8 +374,8 @@ function looksLikeThePlayersTab(rows: SheetsRawRow[]): boolean {
   return rows.length > 0 && 'draft_year' in rows[0] && 'player_id' in rows[0];
 }
 
-/** Uncached compute: fetch the players CSV and parse to Player[] for one year. */
-async function computePlayers(year: number): Promise<Player[]> {
+/** Live read of the players tab (dev server, or a build with no snapshot). */
+async function fetchPlayersLive(): Promise<SheetsRawRow[]> {
   const spreadsheetId = process.env.SHEETS_SPREADSHEET_ID;
 
   if (!spreadsheetId) {
@@ -384,7 +385,7 @@ async function computePlayers(year: number): Promise<Player[]> {
   }
 
   // Public CSV export URL — sheet must be shared "Anyone with the link → Viewer"
-  const url = `https://docs.google.com/spreadsheets/d/${spreadsheetId}/gviz/tq?tqx=out:csv&sheet=players`;
+  const url = sheetTabUrl(spreadsheetId, 'players');
 
   // ISR: cache for 5 minutes (inside fetchPlayersCsv). Route Handlers override
   // for Live Draft (60s). One retry absorbs a transient gviz blip — a throttled
@@ -401,10 +402,29 @@ async function computePlayers(year: number): Promise<Player[]> {
 
   if (!looksLikeThePlayersTab(rows)) {
     throw new Error(
-      `[computePlayers] ${year}: CSV did not parse as the players tab ` +
+      `[computePlayers] CSV did not parse as the players tab ` +
       `(${rows.length} rows, ${csv.length} bytes, headers: ${Object.keys(rows[0] ?? {}).slice(0, 5).join('|')}) ` +
       `— failed read, not an empty class`,
     );
+  }
+  return rows;
+}
+
+// Parsed snapshot rows, kept per process so each build worker parses the file once
+// instead of once per class.
+let playersSnapshotRows: SheetsRawRow[] | null = null;
+
+/** Uncached compute: read the players tab and parse to Player[] for one year. */
+async function computePlayers(year: number): Promise<Player[]> {
+  const snapshot = readSnapshot('players');
+  let rows: SheetsRawRow[];
+
+  if (snapshot) {
+    // Build-time snapshot (scripts/fetch-sheet-snapshot.ts) — validated when it was written.
+    if (!playersSnapshotRows) playersSnapshotRows = parseCSV(snapshot);
+    rows = playersSnapshotRows;
+  } else {
+    rows = await fetchPlayersLive();
   }
 
   // Filter to the requested year, map to Player objects, drop rows with no name
@@ -468,16 +488,21 @@ export interface SearchIndexEntry {
  * 11× fetchPlayers(year) loop; the CSV is downloaded a single time and mapped.
  */
 export async function computeSearchIndex(): Promise<SearchIndexEntry[]> {
-  const spreadsheetId = process.env.SHEETS_SPREADSHEET_ID;
-  if (!spreadsheetId) {
-    throw new Error("SHEETS_SPREADSHEET_ID is not set (search index).");
+  const snapshot = readSnapshot('players');
+  let rows: SheetsRawRow[];
+  if (snapshot) {
+    rows = parseCSV(snapshot);
+  } else {
+    const spreadsheetId = process.env.SHEETS_SPREADSHEET_ID;
+    if (!spreadsheetId) {
+      throw new Error("SHEETS_SPREADSHEET_ID is not set (search index).");
+    }
+    const res = await fetch(sheetTabUrl(spreadsheetId, 'players'), { next: { revalidate: 300 } });
+    if (!res.ok) {
+      throw new Error(`Google Sheets fetch failed (search index): ${res.status} ${res.statusText}`);
+    }
+    rows = parseCSV(await res.text());
   }
-  const url = `https://docs.google.com/spreadsheets/d/${spreadsheetId}/gviz/tq?tqx=out:csv&sheet=players`;
-  const res = await fetch(url, { next: { revalidate: 300 } });
-  if (!res.ok) {
-    throw new Error(`Google Sheets fetch failed (search index): ${res.status} ${res.statusText}`);
-  }
-  const rows = parseCSV(await res.text());
 
   return rows
     .map((row): SearchIndexEntry | null => {
@@ -573,13 +598,18 @@ export function findBySlug(players: Player[], slug: string): Player | undefined 
 // ── Team records lookup ───────────────────────────────────────────────────────
 
 async function fetchTeamRecords(): Promise<Map<string, string>> {
+  const snapshot = readSnapshot('team_records')
   const spreadsheetId = process.env.SHEETS_SPREADSHEET_ID
-  if (!spreadsheetId) return new Map()
-  const url = `https://docs.google.com/spreadsheets/d/${spreadsheetId}/gviz/tq?tqx=out:csv&sheet=team_records`
+  if (!snapshot && !spreadsheetId) return new Map()
   try {
-    const res = await fetch(url, { next: { revalidate: 3600 } })
-    if (!res.ok) return new Map()
-    const text = await res.text()
+    let text: string
+    if (snapshot) {
+      text = snapshot
+    } else {
+      const res = await fetch(sheetTabUrl(spreadsheetId as string, 'team_records'), { next: { revalidate: 3600 } })
+      if (!res.ok) return new Map()
+      text = await res.text()
+    }
     const rows = parseCSV(text) as unknown as Record<string, string>[]
     const map = new Map<string, string>()
     for (const row of rows) {
@@ -1190,15 +1220,19 @@ function parseMoneyBand(raw: string | undefined): MoneyBand | null {
 }
 
 export async function fetchSecondContracts(): Promise<Map<string, Verdict>> {
+  const snapshot = readSnapshot('second_contracts');
   const spreadsheetId = process.env.SHEETS_SPREADSHEET_ID;
-  if (!spreadsheetId) return new Map();
-
-  const url = `https://docs.google.com/spreadsheets/d/${spreadsheetId}/gviz/tq?tqx=out:csv&sheet=second_contracts`;
+  if (!snapshot && !spreadsheetId) return new Map();
 
   try {
-    const res = await fetch(url, { next: { revalidate: 300 } });
-    if (!res.ok) return new Map();
-    const csv  = await res.text();
+    let csv: string;
+    if (snapshot) {
+      csv = snapshot;
+    } else {
+      const res = await fetch(sheetTabUrl(spreadsheetId as string, 'second_contracts'), { next: { revalidate: 300 } });
+      if (!res.ok) return new Map();
+      csv = await res.text();
+    }
     const rows = parseCSV(csv) as unknown as Record<string, string>[];
 
     const map = new Map<string, Verdict>();

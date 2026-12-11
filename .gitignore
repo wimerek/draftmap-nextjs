@@ -43,3 +43,6 @@ Thumbs.db
 *-cli-brief.md
 
 data/*.xlsx
+
+# Build-time Sheet snapshot (scripts/fetch-sheet-snapshot.ts) — regenerated every build
+data/snapshot/
