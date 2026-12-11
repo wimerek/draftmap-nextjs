@@ -1,0 +1,27 @@
+# Runs the real production build, including the prebuild Sheet download, on GitHub's runners.
+# Catches a bad Sheet read or a broken build before it reaches Vercel. Needs the same
+# SHEETS_SPREADSHEET_ID repo secret the weekly backup uses.
+name: Build check
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Build (prebuild downloads the Sheet once and validates it)
+        env:
+          SHEETS_SPREADSHEET_ID: ${{ secrets.SHEETS_SPREADSHEET_ID }}
+        run: npm run build
