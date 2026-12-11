@@ -23,6 +23,7 @@
  */
 
 import { unstable_cache } from 'next/cache';
+import { readSnapshot } from './sheetSource';
 import { fetchPlayers, fetchSecondContracts } from './sheets';
 import type { AboutFlows, FlowMatrix, Round, RoundRow, MoneyBand } from './aboutFlowsTypes';
 
@@ -129,6 +130,10 @@ const getCachedAboutFlows = unstable_cache(
  * Graceful empty-matrices on failure (mirrors fetchSecondContracts / fetchOutcomeScores).
  */
 export async function fetchAboutFlows(): Promise<AboutFlows> {
+  // Prebuilt (snapshot present): compute directly, once, with no unstable_cache (its 86400s
+  // would put a revalidate on /about) and no empty fallback — a failure must fail the build,
+  // not bake an empty Sankey into a static page.
+  if (readSnapshot('players')) return computeAboutFlows();
   try {
     return await getCachedAboutFlows();
   } catch (err) {
