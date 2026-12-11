@@ -455,7 +455,17 @@ const getCachedPlayers = unstable_cache(
  *
  * Intended for use in server-side Route Handlers only.
  */
+const snapshotPlayersByYear = new Map<number, Promise<Player[]>>();
+
 export async function fetchPlayers(year: number = CURRENT_DRAFT_YEAR): Promise<Player[]> {
+  // Build-time snapshot present: read it directly, once per class per process. unstable_cache
+  // would stamp a 300s revalidate on every page that calls this, turning prebuilt pages back
+  // into pages that re-render every five minutes.
+  if (readSnapshot('players')) {
+    let hit = snapshotPlayersByYear.get(year);
+    if (!hit) { hit = computePlayers(year); snapshotPlayersByYear.set(year, hit); }
+    return hit;
+  }
   return getCachedPlayers(year);
 }
 

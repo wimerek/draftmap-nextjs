@@ -10,9 +10,10 @@ import PlayerCardWrapper from '@/components/PlayerCardWrapper';
 import { isSupportedTwinYear, positionToSlug, slugToPosition } from '@/lib/twinConfig';
 import { VALID_DRAFT_YEARS } from '@/lib/draftYears';
 
-// Player profile data changes rarely; live-draft freshness is handled by the
-// /api route handlers (60s), so daily revalidation is sufficient here.
-export const revalidate = 86400;
+// Fully prebuilt: every slug in the search index is rendered at build time, and an unknown
+// slug is a static 404. No function runs per request. Data refreshes on the next deploy
+// (the deploy hook after a Sheet paste, plus the nightly rebuild). No `revalidate` here.
+export const dynamicParams = false;
 
 /** Smallest real class in the snapshot is 2024 at 339. A read under this is broken data. */
 const PLAYERS_YEAR_FLOOR = 250;
@@ -73,12 +74,10 @@ const getPlayerForSlug = cache(async (slug: string): Promise<Player | null> => {
 });
 
 export async function generateStaticParams() {
-  // Player pages render on first request via ISR (revalidate=86400).
-  // Pre-generating at build time causes timeouts: fetchOutcomeScores() (10k rows)
-  // doesn't share cache across Vercel's parallel build workers. Now that slug
-  // resolution costs one cached year-fetch instead of eleven, restoring
-  // current-year params is a future option if build time allows.
-  return [];
+  // Every canonical slug. The old build timeout came from each page fetching the Sheet
+  // separately; the build now reads one local snapshot (scripts/fetch-sheet-snapshot.ts).
+  const { bySlug } = await getPlayerSlugIndex();
+  return Array.from(bySlug.keys()).map(slug => ({ slug }));
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

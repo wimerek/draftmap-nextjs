@@ -47,3 +47,5 @@ data/*.xlsx
 # Build-time Sheet snapshot (scripts/fetch-sheet-snapshot.ts) — regenerated every build
 data/snapshot/
 public/data/draft/
+public/data/players/
+public/data/search-index.json

@@ -15,6 +15,7 @@
  * touches teamFilter/litIds/the scoreboard. The glow-ring is the parent's separate state.
  */
 
+import { loadSearchIndex } from "@/lib/staticData";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SearchIndexEntry } from "@/lib/sheets";
 import { buildIndex, searchPlayers, highlightSegments, type SearchIndex } from "@/lib/playerSearch";
@@ -46,9 +47,8 @@ export default function PlayerSearch({ onSelect }: { onSelect: (entry: SearchInd
   const loadIndex = useCallback(() => {
     if (index || loadingIndex) return;
     setLoadingIndex(true);
-    fetch("/api/search-index")
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-      .then((data: SearchIndexEntry[]) => setIndex(buildIndex(data)))
+    loadSearchIndex<SearchIndexEntry[]>()
+      .then((data) => setIndex(buildIndex(data)))
       .catch(() => { /* non-fatal — the bar just returns no matches */ })
       .finally(() => setLoadingIndex(false));
   }, [index, loadingIndex]);
