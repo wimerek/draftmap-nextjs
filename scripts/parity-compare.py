@@ -5,6 +5,10 @@ with a server running the NEW prebuilt code, over the same Sheet.
 
 usage: parity-compare.py OLD_URL NEW_URL NEW_REPO_DIR
 
+Ran once in CI for PR #1 (build main and the PR on GitHub runners against the live Sheet, serve
+both, run this). Result: 4,936 of 4,936 pages and 36 of 36 data files identical. Keep it for
+future "should be invisible" refactors.
+
 Checks:
   1. Every prerendered page: HTML after stripping build hashes must match.
   2. Chart data: /api/draft (scores=0 and full) vs the static files.
