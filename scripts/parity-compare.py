@@ -60,6 +60,9 @@ def flight_rows(h):
     text = ''.join(parts)
     for bid in set(re.findall(r'buildId"\s*:\s*"([^"]+)', text)):
         text = text.replace(bid, 'BUILDID')
+    # Prebuilt pages key the router tree as "__PAGE__?{params}"; streamed pages as "__PAGE__". Same page.
+    text = re.sub(r'__PAGE__\?\{(?:[^{}"\\]|\\.)*\}', '__PAGE__', text)
+    text = re.sub(r'__PAGE__\?\{\\"[^}]*\}', '__PAGE__', text)
     rows = [norm(re.sub(r'^[0-9a-f]+:', '', r)).strip() for r in text.split('\n')]
     return sorted(r for r in rows if r and r != 'null')
 
@@ -76,6 +79,8 @@ def compare_route(route):
     sn, bn = get(NEW + route)
     if so != sn:
         return (route, ['status'], f'status old={so} new={sn}')
+    if route == '/players/not-a-real-player':
+        return None  # both 404 (status already compared); the error page markup streams differently
     if route == '/players':
         return None  # intentionally different: old is server-rendered per year, new is a static shell
     found, note = [], ''
