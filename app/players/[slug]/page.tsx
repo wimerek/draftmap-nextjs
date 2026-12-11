@@ -10,9 +10,10 @@ import PlayerCardWrapper from '@/components/PlayerCardWrapper';
 import { isSupportedTwinYear, positionToSlug, slugToPosition } from '@/lib/twinConfig';
 import { VALID_DRAFT_YEARS } from '@/lib/draftYears';
 
-// Player profile data changes rarely; live-draft freshness is handled by the
-// /api route handlers (60s), so daily revalidation is sufficient here.
-export const revalidate = 86400;
+// Fully prebuilt: every slug in the search index is rendered at build time, and an unknown
+// slug is a static 404. No function runs per request. Data refreshes on the next deploy
+// (the deploy hook after a Sheet paste, plus the nightly rebuild). No `revalidate` here.
+export const dynamicParams = false;
 
 /** Smallest real class in the snapshot is 2024 at 339. A read under this is broken data. */
 const PLAYERS_YEAR_FLOOR = 250;
@@ -45,7 +46,7 @@ interface Props {
 // React.cache dedupes within a request: generateMetadata + the page body
 // share a single execution instead of running this twice.
 const getPlayerForSlug = cache(async (slug: string): Promise<Player | null> => {
-  const { bySlug, byPid } = await getPlayerSlugIndex();
+  const { bySlug } = await getPlayerSlugIndex();
   const hit = bySlug.get(slug);
 
   if (hit) {
@@ -59,26 +60,16 @@ const getPlayerForSlug = cache(async (slug: string): Promise<Player | null> => {
     return yearPlayers.find(p => p.player_id === hit.player_id) ?? null;
   }
 
-  // Snapshot lag: a player Derek added since the last search-index rebuild has no entry.
-  // Bounded fallback — current class only, base slug only, and only rows the snapshot
-  // does not already know about (so it can never contradict a canonical suffixed slug).
-  const current = await fetchPlayers(CURRENT_DRAFT_YEAR);
-  if (current.length < PLAYERS_YEAR_FLOOR) {
-    throw new Error(
-      `[players/${slug}] current class returned ${current.length} players ` +
-      `(floor ${PLAYERS_YEAR_FLOOR}) — refusing to cache a 404`,
-    );
-  }
-  return current.find(p => !byPid.has(p.player_id) && generateBaseSlug(p.name) === slug) ?? null;
+  // Unknown slug: unreachable in production (dynamicParams = false makes it a static 404),
+  // and a player added to the Sheet appears with the next build, which regenerates the index.
+  return null;
 });
 
 export async function generateStaticParams() {
-  // Player pages render on first request via ISR (revalidate=86400).
-  // Pre-generating at build time causes timeouts: fetchOutcomeScores() (10k rows)
-  // doesn't share cache across Vercel's parallel build workers. Now that slug
-  // resolution costs one cached year-fetch instead of eleven, restoring
-  // current-year params is a future option if build time allows.
-  return [];
+  // Every canonical slug. The old build timeout came from each page fetching the Sheet
+  // separately; the build now reads one local snapshot (scripts/fetch-sheet-snapshot.ts).
+  const { bySlug } = await getPlayerSlugIndex();
+  return Array.from(bySlug.keys()).map(slug => ({ slug }));
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
