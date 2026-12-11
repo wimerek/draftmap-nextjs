@@ -46,7 +46,7 @@ interface Props {
 // React.cache dedupes within a request: generateMetadata + the page body
 // share a single execution instead of running this twice.
 const getPlayerForSlug = cache(async (slug: string): Promise<Player | null> => {
-  const { bySlug, byPid } = await getPlayerSlugIndex();
+  const { bySlug } = await getPlayerSlugIndex();
   const hit = bySlug.get(slug);
 
   if (hit) {
@@ -60,17 +60,9 @@ const getPlayerForSlug = cache(async (slug: string): Promise<Player | null> => {
     return yearPlayers.find(p => p.player_id === hit.player_id) ?? null;
   }
 
-  // Snapshot lag: a player Derek added since the last search-index rebuild has no entry.
-  // Bounded fallback — current class only, base slug only, and only rows the snapshot
-  // does not already know about (so it can never contradict a canonical suffixed slug).
-  const current = await fetchPlayers(CURRENT_DRAFT_YEAR);
-  if (current.length < PLAYERS_YEAR_FLOOR) {
-    throw new Error(
-      `[players/${slug}] current class returned ${current.length} players ` +
-      `(floor ${PLAYERS_YEAR_FLOOR}) — refusing to cache a 404`,
-    );
-  }
-  return current.find(p => !byPid.has(p.player_id) && generateBaseSlug(p.name) === slug) ?? null;
+  // Unknown slug: unreachable in production (dynamicParams = false makes it a static 404),
+  // and a player added to the Sheet appears with the next build, which regenerates the index.
+  return null;
 });
 
 export async function generateStaticParams() {

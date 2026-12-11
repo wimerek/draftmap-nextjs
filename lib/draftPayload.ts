@@ -21,12 +21,13 @@ export async function buildDraftPayload(
   year: number,
   players: Player[],
   skipScores: boolean,
+  live = false,
 ): Promise<DraftPayload> {
   // Verdicts are always fetched (cheap, slug-keyed) — the resolved Act-3 field
   // (beat 3) needs the verdict payload even on the scores=0 fast path.
   const [outcomeScores, verdictMap] = await Promise.all([
     skipScores ? Promise.resolve(new Map()) : fetchOutcomeScores(),
-    fetchSecondContracts(),
+    fetchSecondContracts({ live }),
   ]);
 
   // Attach outcome scores, step scores, season data, and usage (null when no data)

@@ -108,7 +108,10 @@ async function loadDraftPayload(year: number, scored: boolean): Promise<DraftApi
     try {
       const r = await fetch(`/data/draft/${year}${scored ? '-scored' : ''}.json`);
       if (r.ok) return (await r.json()) as DraftApiResponse;
-    } catch { /* fall through to the API */ }
+      console.warn(`[draft] static data for ${year} unavailable (HTTP ${r.status}); using /api/draft`);
+    } catch (e) {
+      console.warn(`[draft] static data for ${year} failed to load; using /api/draft`, e);
+    }
   }
   const r = await fetch(`/api/draft?year=${year}${scored ? '' : '&scores=0'}`);
   if (!r.ok) throw new Error(`HTTP ${r.status}`);

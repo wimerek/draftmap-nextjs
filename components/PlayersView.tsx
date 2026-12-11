@@ -24,9 +24,10 @@ function resolveYear(raw: string | null): number {
 export default function PlayersView() {
   const year = resolveYear(useSearchParams().get("year"));
   const [index, setIndex] = useState<SearchIndexEntry[] | null>(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    loadSearchIndex<SearchIndexEntry[]>().then(setIndex).catch(() => setIndex([]));
+    loadSearchIndex<SearchIndexEntry[]>().then(setIndex).catch(() => setFailed(true));
   }, []);
 
   // Canonical all-years slugs for this year's rows only — a raw base slug 404s for any
@@ -43,7 +44,9 @@ export default function PlayersView() {
     return out;
   }, [index, year]);
 
-  // Hold the list until slugs are ready so links never flash the wrong (base) slug.
+  // Hold the list until slugs are ready so links never use the wrong (base) slug, and say so
+  // plainly if the index can't load rather than rendering links that would 404.
+  if (failed) return <p style={{ color: "#7A5000" }}>Couldn&apos;t load the player list. Please reload the page.</p>;
   if (!index) return null;
   return <PlayerList year={year} slugByPid={slugByPid} />;
 }

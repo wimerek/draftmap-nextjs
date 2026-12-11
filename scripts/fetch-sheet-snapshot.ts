@@ -12,7 +12,7 @@
  *
  * Run:  npx tsx scripts/fetch-sheet-snapshot.ts      (needs SHEETS_SPREADSHEET_ID)
  */
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { SNAPSHOT_TABS, sheetTabUrl, type SnapshotTab } from '../lib/sheetSource';
@@ -25,6 +25,11 @@ const ROOT = join(__dirname, '..');
 /** Smallest real class (2024) has 339 rows; a class under this is a broken read. */
 const CLASS_ROW_FLOOR = 250;
 const ATTEMPTS = 4;
+/** Fail the build if a tab or class lost more than this share of rows since the baseline. */
+const MAX_ROW_DROP = 0.10;
+const BASELINE_PATH = join(ROOT, 'data', 'snapshot-baseline.json');
+
+interface Baseline { players: Record<string, number>; second_contracts: number; team_records: number }
 
 function ensureSpreadsheetId(): string {
   if (process.env.SHEETS_SPREADSHEET_ID) return process.env.SHEETS_SPREADSHEET_ID;
@@ -68,14 +73,44 @@ export function validate(tab: SnapshotTab, csv: string): number {
   return rows.length;
 }
 
-async function fetchTab(id: string, tab: SnapshotTab): Promise<{ csv: string; rows: number }> {
+/** Row counts of a validated tab: per class for players, a single total otherwise. */
+function counts(tab: SnapshotTab, csv: string): Baseline[SnapshotTab] {
+  const rows = parseCSV(csv) as unknown as Record<string, string>[];
+  if (tab !== 'players') return rows.length;
+  const out: Record<string, number> = {};
+  for (const r of rows) { const y = String(Math.round(Number(r.draft_year))); out[y] = (out[y] ?? 0) + 1; }
+  return out;
+}
+
+/** Throws if this read has far fewer rows than the committed baseline (a partial read). */
+export function checkAgainstBaseline(tab: SnapshotTab, csv: string, baseline: Baseline | null): void {
+  if (!baseline) return;
+  const now = counts(tab, csv);
+  const was = baseline[tab];
+  const pairs: Array<[string, number, number]> = typeof was === 'number'
+    ? [[tab, now as number, was]]
+    : Object.keys(was).map((y) => [`players ${y}`, (now as Record<string, number>)[y] ?? 0, (was as Record<string, number>)[y]]);
+  for (const [label, n, base] of pairs) {
+    if (base > 0 && n < base * (1 - MAX_ROW_DROP)) {
+      throw new Error(
+        `${label}: ${n} rows, down from ${base} in data/snapshot-baseline.json (more than ${MAX_ROW_DROP * 100}% drop). ` +
+        `If rows were removed on purpose, run ` +
+        `\`npx tsx scripts/fetch-sheet-snapshot.ts --update-baseline --accept-drop\` and commit data/snapshot-baseline.json.`,
+      );
+    }
+  }
+}
+
+async function fetchTab(id: string, tab: SnapshotTab, baseline: Baseline | null): Promise<{ csv: string; rows: number }> {
   let lastError: unknown;
   for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
     try {
       const res = await fetch(sheetTabUrl(id, tab));
       if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`);
       const csv = await res.text();
-      return { csv, rows: validate(tab, csv) };
+      const rows = validate(tab, csv);
+      checkAgainstBaseline(tab, csv, baseline);
+      return { csv, rows };
     } catch (e) {
       lastError = e;
       console.warn(`[snapshot] ${tab} attempt ${attempt}/${ATTEMPTS} failed: ${(e as Error).message}`);
@@ -89,11 +124,21 @@ async function main() {
   const id = ensureSpreadsheetId();
   const dir = join(ROOT, 'data', 'snapshot');
   mkdirSync(dir, { recursive: true });
+  const baseline: Baseline | null = existsSync(BASELINE_PATH)
+    ? JSON.parse(readFileSync(BASELINE_PATH, 'utf8')) : null;
+  const update = process.argv.includes('--update-baseline');
+  const acceptDrop = process.argv.includes('--accept-drop');
+  const fresh: Partial<Baseline> = {};
   // Sequential on purpose: three small requests, and gentler on Google's throttle.
   for (const tab of SNAPSHOT_TABS) {
-    const { csv, rows } = await fetchTab(id, tab);
+    const { csv, rows } = await fetchTab(id, tab, acceptDrop ? null : baseline);
+    (fresh as Record<string, unknown>)[tab] = counts(tab, csv);
     writeFileSync(join(dir, `${tab}.csv`), csv, 'utf8');
     console.log(`[snapshot] ${tab}: ${rows} rows, ${(Buffer.byteLength(csv) / 1000).toFixed(0)} KB`);
+  }
+  if (update) {
+    writeFileSync(BASELINE_PATH, JSON.stringify(fresh, null, 2) + '\n', 'utf8');
+    console.log(`[snapshot] wrote ${BASELINE_PATH}`);
   }
 }
 

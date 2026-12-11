@@ -133,7 +133,15 @@ export async function fetchAboutFlows(): Promise<AboutFlows> {
   // Prebuilt (snapshot present): compute directly, once, with no unstable_cache (its 86400s
   // would put a revalidate on /about) and no empty fallback — a failure must fail the build,
   // not bake an empty Sankey into a static page.
-  if (readSnapshot('players')) return computeAboutFlows();
+  if (readSnapshot('players')) {
+    const flows = await computeAboutFlows();
+    // Expected n = 1,002 drafted players across 2018–2021. A near-empty result means the
+    // second_contracts snapshot did not parse into verdicts.
+    const n = Object.values(flows.all).reduce(
+      (t, row) => t + Object.values(row as Record<string, number>).reduce((a, b) => a + b, 0), 0);
+    if (n < 500) throw new Error(`[aboutFlows] only ${n} players in the flow matrix (expected ~1,002) — refusing to bake an empty Sankey`);
+    return flows;
+  }
   try {
     return await getCachedAboutFlows();
   } catch (err) {

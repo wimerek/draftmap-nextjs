@@ -361,8 +361,8 @@ function mapRow(row: SheetsRawRow): Player {
 
 // ── Main fetch function ───────────────────────────────────────────────────────
 
-async function fetchPlayersCsv(url: string): Promise<{ csv: string; rows: SheetsRawRow[] }> {
-  const res = await fetch(url, { next: { revalidate: 300 } });
+async function fetchPlayersCsv(url: string, revalidate = 300): Promise<{ csv: string; rows: SheetsRawRow[] }> {
+  const res = await fetch(url, { next: { revalidate } });
   if (!res.ok) {
     throw new Error(`Google Sheets fetch failed: ${res.status} ${res.statusText}\nURL: ${url}`);
   }
@@ -375,7 +375,7 @@ function looksLikeThePlayersTab(rows: SheetsRawRow[]): boolean {
 }
 
 /** Live read of the players tab (dev server, or a build with no snapshot). */
-async function fetchPlayersLive(): Promise<SheetsRawRow[]> {
+async function fetchPlayersLive(revalidate = 300): Promise<SheetsRawRow[]> {
   const spreadsheetId = process.env.SHEETS_SPREADSHEET_ID;
 
   if (!spreadsheetId) {
@@ -391,10 +391,10 @@ async function fetchPlayersLive(): Promise<SheetsRawRow[]> {
   // for Live Draft (60s). One retry absorbs a transient gviz blip — a throttled
   // response comes back HTTP 200 with a non-CSV body, which would otherwise parse
   // to garbage headers, filter to zero rows, and get cached as an empty class.
-  let attempt = await fetchPlayersCsv(url).catch((e: unknown) => e as Error);
+  let attempt = await fetchPlayersCsv(url, revalidate).catch((e: unknown) => e as Error);
   if (attempt instanceof Error || !looksLikeThePlayersTab(attempt.rows)) {
     await new Promise(r => setTimeout(r, 600));
-    attempt = await fetchPlayersCsv(url).catch((e: unknown) => e as Error);
+    attempt = await fetchPlayersCsv(url, revalidate).catch((e: unknown) => e as Error);
   }
   if (attempt instanceof Error) throw attempt;
 
@@ -415,8 +415,9 @@ async function fetchPlayersLive(): Promise<SheetsRawRow[]> {
 let playersSnapshotRows: SheetsRawRow[] | null = null;
 
 /** Uncached compute: read the players tab and parse to Player[] for one year. */
-export async function computePlayers(year: number): Promise<Player[]> {
-  const snapshot = readSnapshot('players');
+export async function computePlayers(year: number, opts: { live?: boolean } = {}): Promise<Player[]> {
+  // live: skip the build-time snapshot and read the Sheet itself (draft-weekend mode).
+  const snapshot = opts.live ? null : readSnapshot('players');
   let rows: SheetsRawRow[];
 
   if (snapshot) {
@@ -424,7 +425,7 @@ export async function computePlayers(year: number): Promise<Player[]> {
     if (!playersSnapshotRows) playersSnapshotRows = parseCSV(snapshot);
     rows = playersSnapshotRows;
   } else {
-    rows = await fetchPlayersLive();
+    rows = await fetchPlayersLive(opts.live ? 60 : 300);
   }
 
   // Filter to the requested year, map to Player objects, drop rows with no name
@@ -457,13 +458,30 @@ const getCachedPlayers = unstable_cache(
  */
 const snapshotPlayersByYear = new Map<number, Promise<Player[]>>();
 
+// Live Draft mode: always the Sheet itself, never the build-time snapshot, cached 60s.
+const getCachedLivePlayers = unstable_cache(
+  (year: number) => computePlayers(year, { live: true }),
+  ['players-live-v1'],
+  { revalidate: 60 },
+);
+
+/** Fresh read for Live Draft mode (/api/draft?live=1). Bypasses the build-time snapshot. */
+export async function fetchPlayersFresh(year: number = CURRENT_DRAFT_YEAR): Promise<Player[]> {
+  return getCachedLivePlayers(year);
+}
+
 export async function fetchPlayers(year: number = CURRENT_DRAFT_YEAR): Promise<Player[]> {
   // Build-time snapshot present: read it directly, once per class per process. unstable_cache
   // would stamp a 300s revalidate on every page that calls this, turning prebuilt pages back
   // into pages that re-render every five minutes.
   if (readSnapshot('players')) {
     let hit = snapshotPlayersByYear.get(year);
-    if (!hit) { hit = computePlayers(year); snapshotPlayersByYear.set(year, hit); }
+    if (!hit) {
+      hit = computePlayers(year);
+      // A failed read must not be replayed for the rest of the process.
+      hit.catch(() => snapshotPlayersByYear.delete(year));
+      snapshotPlayersByYear.set(year, hit);
+    }
     return hit;
   }
   return getCachedPlayers(year);
@@ -1229,8 +1247,8 @@ function parseMoneyBand(raw: string | undefined): MoneyBand | null {
   return null;
 }
 
-export async function fetchSecondContracts(): Promise<Map<string, Verdict>> {
-  const snapshot = readSnapshot('second_contracts');
+export async function fetchSecondContracts(opts: { live?: boolean } = {}): Promise<Map<string, Verdict>> {
+  const snapshot = opts.live ? null : readSnapshot('second_contracts');
   const spreadsheetId = process.env.SHEETS_SPREADSHEET_ID;
   if (!snapshot && !spreadsheetId) return new Map();
 

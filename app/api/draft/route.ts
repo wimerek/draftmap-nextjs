@@ -16,7 +16,7 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { fetchPlayers } from "@/lib/sheets";
+import { fetchPlayers, fetchPlayersFresh } from "@/lib/sheets";
 import { buildDraftPayload } from "@/lib/draftPayload";
 
 export const revalidate = 300;
@@ -29,8 +29,9 @@ export async function GET(request: NextRequest) {
     const isLive = searchParams.get("live") === "1";
     const skipScores = searchParams.get("scores") === "0";
 
-    const players = await fetchPlayers(year);
-    const payload = await buildDraftPayload(year, players, skipScores);
+    // Live mode reads the Sheet itself (60s cache); everything else may use the build snapshot.
+    const players = isLive ? await fetchPlayersFresh(year) : await fetchPlayers(year);
+    const payload = await buildDraftPayload(year, players, skipScores, isLive);
 
     const response = NextResponse.json(payload);
 

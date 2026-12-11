@@ -28,6 +28,8 @@ def get(url, retries=3):
                 return -1, str(e)
 
 def norm(h):
+    for bid in set(re.findall(r'buildId\\*"\s*:\s*\\*"([^"\\]+)', h)):
+        h = h.replace(bid, 'BUILDID')
     h = re.sub(r'(/_next/)?static/(chunks|css|media|[A-Za-z0-9_-]{6,})/[^"\'\s\\<>]+', 'static/X', h)
     h = re.sub(r'"b":"[^"]*"', '"b":"B"', h)
     h = re.sub(r'(opengraph-image)\?[0-9a-f]+', r'\1', h)
@@ -44,6 +46,8 @@ def compare_route(route):
     sn, bn = get(NEW + route)
     if so != sn:
         return (route, f'status old={so} new={sn}')
+    if route == '/players':
+        return None  # intentionally different: old is server-rendered per year, new is a static shell
     if norm(bo) == norm(bn):
         return None
     a, b = chunks(norm(bo)), chunks(norm(bn))
@@ -91,6 +95,8 @@ for y in years:
     cmp_json(f'draft {y} scores=0', f'{OLD}/api/draft?year={y}&scores=0', f'{NEW}/data/draft/{y}.json'); checks += 1
     cmp_json(f'draft {y} full', f'{OLD}/api/draft?year={y}', f'{NEW}/data/draft/{y}-scored.json'); checks += 1
     cmp_json(f'players {y}', f'{OLD}/api/players?year={y}', f'{NEW}/data/players/{y}.json'); checks += 1
+cmp_json('draft 2026 live', f'{OLD}/api/draft?year=2026&live=1', f'{NEW}/api/draft?year=2026&live=1'); checks += 1
+cmp_json('players 2026 live', f'{OLD}/api/players?year=2026&live=1', f'{NEW}/api/players?year=2026&live=1'); checks += 1
 cmp_json('search-index', f'{OLD}/api/search-index', f'{NEW}/data/search-index.json'); checks += 1
 print(f'DATA: {checks - len(data_diffs)} of {checks} identical')
 for d in data_diffs: print('  DIFF', d)

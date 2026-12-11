@@ -12,7 +12,10 @@ async function staticFirst<T>(staticUrl: string, apiUrl: string): Promise<T> {
     try {
       const r = await fetch(staticUrl);
       if (r.ok) return (await r.json()) as T;
-    } catch { /* fall through to the API */ }
+      console.warn(`[data] ${staticUrl} unavailable (HTTP ${r.status}); using ${apiUrl}`);
+    } catch (e) {
+      console.warn(`[data] ${staticUrl} failed to load; using ${apiUrl}`, e);
+    }
   }
   const r = await fetch(apiUrl);
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
