@@ -98,6 +98,23 @@ interface DraftApiResponse {
   unmatched?: string[];
 }
 
+/**
+ * Normal (non-live) chart data. Production serves it as a static file written at build time
+ * (scripts/build-draft-data.ts) — no function runs. The dev server has no such files, and any
+ * miss falls back to the /api/draft route, which returns the same payload.
+ */
+async function loadDraftPayload(year: number, scored: boolean): Promise<DraftApiResponse> {
+  if (process.env.NODE_ENV !== 'development') {
+    try {
+      const r = await fetch(`/data/draft/${year}${scored ? '-scored' : ''}.json`);
+      if (r.ok) return (await r.json()) as DraftApiResponse;
+    } catch { /* fall through to the API */ }
+  }
+  const r = await fetch(`/api/draft?year=${year}${scored ? '' : '&scores=0'}`);
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return (await r.json()) as DraftApiResponse;
+}
+
 // ── Hover cards (desktop only) ────────────────────────────────────────────────
 // One card system across all three acts: navy #0B2239, parchment text, a color top
 // strip following the journey step (school → drafted team → career team), three
@@ -1704,8 +1721,7 @@ export default function DraftChart({ year = 2026, initialPosition, initialStepId
     // Phase 1: fast fetch (no scores) — renders chart immediately
     setScoredReady(false);
     setLoading(true);
-    fetch(`/api/draft?year=${selectedYear}&scores=0`)
-      .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() as Promise<DraftApiResponse>; })
+    loadDraftPayload(selectedYear, false)
       .then(d => {
         if (cancelled) return;
         const fast = d.players ?? [];
@@ -1715,8 +1731,7 @@ export default function DraftChart({ year = 2026, initialPosition, initialStepId
         setLoading(false);
 
         // Phase 2: background fetch for full scored data
-        fetch(`/api/draft?year=${selectedYear}`)
-          .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() as Promise<DraftApiResponse>; })
+        loadDraftPayload(selectedYear, true)
           .then(d2 => {
             if (cancelled) return;
             const full = d2.players ?? [];

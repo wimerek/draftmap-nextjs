@@ -415,7 +415,7 @@ async function fetchPlayersLive(): Promise<SheetsRawRow[]> {
 let playersSnapshotRows: SheetsRawRow[] | null = null;
 
 /** Uncached compute: read the players tab and parse to Player[] for one year. */
-async function computePlayers(year: number): Promise<Player[]> {
+export async function computePlayers(year: number): Promise<Player[]> {
   const snapshot = readSnapshot('players');
   let rows: SheetsRawRow[];
 

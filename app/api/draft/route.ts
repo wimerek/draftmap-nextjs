@@ -9,10 +9,15 @@
  * GET /api/draft            → draft data for current year
  * GET /api/draft?year=X     → draft data for a specific year
  * GET /api/draft?live=1     → 60-second cache for Live Draft mode
+ *
+ * Outside live mode the chart reads the static files written at build time
+ * (public/data/draft/, see scripts/build-draft-data.ts); this route is the live-draft
+ * source and the dev-server fallback.
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { fetchPlayers, fetchOutcomeScores, fetchSecondContracts, resolveVerdicts } from "@/lib/sheets";
+import { fetchPlayers } from "@/lib/sheets";
+import { buildDraftPayload } from "@/lib/draftPayload";
 
 export const revalidate = 300;
 
@@ -24,49 +29,10 @@ export async function GET(request: NextRequest) {
     const isLive = searchParams.get("live") === "1";
     const skipScores = searchParams.get("scores") === "0";
 
-    // Verdicts are always fetched (cheap, slug-keyed) — the resolved Act-3 field
-    // (beat 3) needs the verdict payload even on the scores=0 fast path.
-    const [players, outcomeScores, verdictMap] = await Promise.all([
-      fetchPlayers(year),
-      skipScores ? Promise.resolve(new Map()) : fetchOutcomeScores(),
-      fetchSecondContracts(),
-    ]);
+    const players = await fetchPlayers(year);
+    const payload = await buildDraftPayload(year, players, skipScores);
 
-    // Attach outcome scores, step scores, season data, and usage (null when no data)
-    const scored = players.map(p => {
-      const od = outcomeScores.get(p.player_id);
-      return {
-        ...p,
-        outcomeScore: od?.arcScore   ?? null,
-        stepScores:   od?.stepScores ?? null,
-        seasonData:   od?.seasonData ?? null,
-        usage:        od?.usage      ?? null,
-      };
-    });
-
-    // Join second-contract verdicts; collect resolved-class join failures.
-    const { players: withVerdicts, unmatched } = resolveVerdicts(scored, verdictMap);
-
-    // Sort: by round, then by rank within round (rank=0 treated as 9999)
-    const sorted = [...withVerdicts].sort((a, b) => {
-      const rdA = a.rd ?? 99;
-      const rdB = b.rd ?? 99;
-      if (rdA !== rdB) return rdA - rdB;
-
-      const rkA = !a.rank || a.rank === 0 ? 9999 : a.rank;
-      const rkB = !b.rank || b.rank === 0 ? 9999 : b.rank;
-      return rkA - rkB;
-    });
-
-    const response = NextResponse.json({
-      year,
-      count: sorted.length,
-      players: sorted,
-      // Rider 2 (brief d): resolved-class join failures, surfaced by the scoreboard
-      // as the muted "⚠ N unmatched" line. The data layer already computes this; the
-      // route previously discarded it.
-      unmatched,
-    });
+    const response = NextResponse.json(payload);
 
     if (isLive) {
       response.headers.set(
