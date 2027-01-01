@@ -47,6 +47,7 @@ import {
 } from "@/lib/oneToTwoChoreography";
 import TransportCluster from "@/components/TransportCluster";
 import TeamChip from "@/components/TeamChip";
+import { isPreDraft } from "@/lib/draftYears";
 
 const DENOM_TOOLTIP =
   "= everyone drafted from this class, plus undrafted players who logged an NFL snap.";
@@ -575,7 +576,7 @@ export default function Scoreboard({
     playDisabled = false; canSkip = true; canRestart = true;
     if (phase2to3) restartLabel = "Restart";
   } else if (chartMode === "projection") {
-    playLabel = "PLAY DRAFT DAY"; playDisabled = false;
+    playLabel = "PLAY DRAFT DAY"; playDisabled = isPreDraft(selectedYear); // nothing to play yet
   } else if (chartMode === "draft-results") {
     playLabel = "PLAY NEXT 4 YRS"; playDisabled = false; canRestart = true;
   } else if (canReplay) {
@@ -809,8 +810,14 @@ export default function Scoreboard({
           <div className="sb-statelabel sb-x-fade">THE BOARD</div>
           <div className="sb-herofig sb-x-fade"><span className="sb-num"><CountUp n={stats.firstRoundGradeCount} animate={animateCount} /></span> first-round grades</div>
           <div className="sb-promise sb-x-fade">
-            Relive the {selectedYear} NFL Draft, then see every pick graded by the league
-            itself: snap counts and second contracts.
+            {isPreDraft(selectedYear) ? (
+              <>An early look at the {selectedYear} class. Draft Day opens after the draft.</>
+            ) : (
+              <>
+                Relive the {selectedYear} NFL Draft, then see every pick graded by the league
+                itself: snap counts and second contracts.
+              </>
+            )}
           </div>
         </>
       );

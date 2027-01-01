@@ -14,9 +14,9 @@ import { unstable_cache } from 'next/cache'
 import outcomeScores from '@/data/outcome-scores.json'
 import searchIndex from '@/data/search-index.json'
 import { SeasonStats, StepScore, DisplaySeasonRow, PlayerOutcomeScore, normalizePosition, scoreAllFromSeasons, normalizeScoreDistribution, percentileWithinPool } from './scoring'
-import { CURRENT_DRAFT_YEAR } from './draftYears'
+import { CURRENT_DRAFT_YEAR, isPreDraft } from './draftYears'
 import { Verdict, getVerdictMaturity, MoneyBand } from './verdict'
-import { readSnapshot, sheetTabUrl } from './sheetSource'
+import { readPreDraftFile, readSnapshot, sheetTabUrl } from './sheetSource'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -426,6 +426,12 @@ export async function computePlayers(year: number, opts: { live?: boolean } = {}
     rows = playersSnapshotRows;
   } else {
     rows = await fetchPlayersLive(opts.live ? 60 : 300);
+  }
+
+  // Pre-draft class with no rows in the Sheet yet: read the local file instead.
+  if (isPreDraft(year) && !rows.some((row) => toInt(row.draft_year) === year)) {
+    const local = readPreDraftFile(year);
+    if (local) rows = parseCSV(local);
   }
 
   // Filter to the requested year, map to Player objects, drop rows with no name

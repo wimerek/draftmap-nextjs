@@ -19,6 +19,7 @@
  * The bar navigates; the chart + scoreboard speak.
  */
 
+import { isPreDraft } from "@/lib/draftYears";
 import {
   getClassAvailability,
   TICK_HEIGHT,
@@ -107,7 +108,7 @@ export default function HeaderZone({ activeBeat, onSelectBeat, scoreboard, onOpe
           scoreboard hides <768px; the bar takes the full width on mobile. */}
       <div className="hz-band">
         <Scoreboard {...scoreboard} />
-        <JourneyBarV3 activeBeat={activeBeat} onSelectBeat={onSelectBeat} />
+        <JourneyBarV3 activeBeat={activeBeat} onSelectBeat={onSelectBeat} boardOnly={isPreDraft(selectedYear)} />
         {/* "How to read" — the quiet PULL-help entry (build brief 2026-07-24, §4/§5.1).
             Third child of hz-band, subordinate to the journey bar (muted parchment + a
             1px gold underline, no pill/glyph, no rest pulse). Desktop chrome (hidden with
