@@ -13,6 +13,7 @@
  * Run:  npx tsx scripts/build-search-index.ts
  * Needs SHEETS_SPREADSHEET_ID in .env.local.
  */
+import './load-env';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';

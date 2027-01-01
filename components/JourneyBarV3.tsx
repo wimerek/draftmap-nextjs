@@ -29,6 +29,8 @@ export interface JourneyBarV3Props {
   /** 1, 2, or 3 — which beat is currently active. */
   activeBeat: 1 | 2 | 3;
   onSelectBeat: (beat: 1 | 2 | 3) => void;
+  /** Pre-draft class: Draft Day and 4 Years Later haven't happened. */
+  boardOnly?: boolean;
 }
 
 const BEATS: Array<{ n: 1 | 2 | 3; roman: string; title: string; teach: string; teachShort: string }> = [
@@ -51,7 +53,7 @@ function centerPct(n: 1 | 2 | 3): number {
   return n === 1 ? SPINE_INSET : n === 2 ? 50 : 100 - SPINE_INSET;
 }
 
-export default function JourneyBarV3({ activeBeat, onSelectBeat }: JourneyBarV3Props) {
+export default function JourneyBarV3({ activeBeat, onSelectBeat, boardOnly }: JourneyBarV3Props) {
   // Lit spine: from the first disc's center to the active disc's center. Act I → 0
   // (the active disc itself marks the start); II → 50−inset; III → 100−2·inset.
   const litWidthPct = centerPct(activeBeat) - SPINE_INSET;
@@ -84,7 +86,8 @@ export default function JourneyBarV3({ activeBeat, onSelectBeat }: JourneyBarV3P
               aria-selected={isActive}
               aria-current={isActive ? "step" : undefined}
               className={`jbv3-beat${isActive ? " jbv3-beat--active" : ""}`}
-              style={{ left: `${centerPct(b.n)}%` }}
+              style={{ left: `${centerPct(b.n)}%`, ...(boardOnly && b.n > 1 ? { opacity: 0.35, cursor: "default" } : null) }}
+              disabled={boardOnly && b.n > 1}
               onClick={() => onSelectBeat(b.n)}
             >
               <span

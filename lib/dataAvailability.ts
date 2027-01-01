@@ -32,7 +32,8 @@ export interface JourneyStep {
 const DATA_START_YEAR = 2018
 
 // Last completed NFL season with stats in the dataset.
-const DATA_END_YEAR = 2025
+// NEXT_PUBLIC_DRYRUN_SEASON is a local-only preview of a season not yet in the Sheet.
+const DATA_END_YEAR = Number(process.env.NEXT_PUBLIC_DRYRUN_SEASON) || 2025
 
 export function getClassAvailability(draftYear: number): ClassDataAvailability {
   const seasonsAvailable: number[] = []

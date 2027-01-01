@@ -14,9 +14,9 @@ import { unstable_cache } from 'next/cache'
 import outcomeScores from '@/data/outcome-scores.json'
 import searchIndex from '@/data/search-index.json'
 import { SeasonStats, StepScore, DisplaySeasonRow, PlayerOutcomeScore, normalizePosition, scoreAllFromSeasons, normalizeScoreDistribution, percentileWithinPool } from './scoring'
-import { CURRENT_DRAFT_YEAR } from './draftYears'
+import { CURRENT_DRAFT_YEAR, isPreDraft } from './draftYears'
 import { Verdict, getVerdictMaturity, MoneyBand } from './verdict'
-import { readSnapshot, sheetTabUrl } from './sheetSource'
+import { readDryRunFile, readPreDraftFile, readSnapshot, sheetTabUrl } from './sheetSource'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -428,6 +428,12 @@ export async function computePlayers(year: number, opts: { live?: boolean } = {}
     rows = await fetchPlayersLive(opts.live ? 60 : 300);
   }
 
+  // Pre-draft class with no rows in the Sheet yet: read the local file instead.
+  if (isPreDraft(year) && !rows.some((row) => toInt(row.draft_year) === year)) {
+    const local = readPreDraftFile(year);
+    if (local) rows = parseCSV(local);
+  }
+
   // Filter to the requested year, map to Player objects, drop rows with no name
   return rows
     .filter((row) => {
@@ -626,7 +632,7 @@ export function findBySlug(players: Player[], slug: string): Player | undefined 
 // ── Team records lookup ───────────────────────────────────────────────────────
 
 async function fetchTeamRecords(): Promise<Map<string, string>> {
-  const snapshot = readSnapshot('team_records')
+  const snapshot = readDryRunFile('team_records.csv') ?? readSnapshot('team_records')
   const spreadsheetId = process.env.SHEETS_SPREADSHEET_ID
   if (!snapshot && !spreadsheetId) return new Map()
   try {
@@ -1193,7 +1199,13 @@ const getCachedOutcomeScoreEntries = unstable_cache(
   { revalidate: 86400 }
 );
 
+let dryRunScores: Array<[string, PlayerOutcomeData]> | null = null
+
 export async function fetchOutcomeScores(): Promise<Map<string, PlayerOutcomeData>> {
+  const dryRun = dryRunScores ? null : readDryRunFile('outcome-scores.json')
+  if (dryRun) dryRunScores = JSON.parse(dryRun)
+  if (dryRunScores) return new Map(dryRunScores)
+
   // Serve from the committed static snapshot (data/outcome-scores.json), generated
   // offline by scripts/build-outcome-scores.ts. This removes ALL runtime scoring
   // and the ~10k-row player_seasons fetch from every cold render — the fix for the

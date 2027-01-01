@@ -32,11 +32,20 @@ const JACK: ConsensusCredit = {
   href: "https://jacklich10.com/bigboard/nfl/",
 };
 
+// Provisional, single-analyst board for the pre-draft class. Replace with a consensus
+// board before that class is published.
+const TEETS: ConsensusCredit = {
+  lead: "Provisional projections: Sam Teets big board, Dec 4, 2026 (one analyst)",
+  domain: "sportstalk.substack.com",
+  href: "https://sportstalk.substack.com",
+};
+
 /** Map a raw `consensus_source` to its published credit. Unknown/blank → null. */
 export function consensusCredit(source: string | null | undefined): ConsensusCredit | null {
   if (!source) return null;
   if (source.startsWith("Wide Left")) return WIDE_LEFT;
   if (source.startsWith("Jack")) return JACK;
+  if (source.startsWith("Sam Teets")) return TEETS;
   return null;
 }
 

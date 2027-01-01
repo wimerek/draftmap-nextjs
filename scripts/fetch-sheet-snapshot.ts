@@ -16,7 +16,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { SNAPSHOT_TABS, sheetTabUrl, type SnapshotTab } from '../lib/sheetSource';
-import { VALID_DRAFT_YEARS } from '../lib/draftYears';
+import { DRAFTED_YEARS } from '../lib/draftYears';
 import { parseCSV } from '../lib/sheets';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -63,7 +63,7 @@ export function validate(tab: SnapshotTab, csv: string): number {
       const y = Math.round(Number(r.draft_year));
       counts.set(y, (counts.get(y) ?? 0) + 1);
     }
-    for (const year of VALID_DRAFT_YEARS) {
+    for (const year of DRAFTED_YEARS) {
       const n = counts.get(year) ?? 0;
       if (n < CLASS_ROW_FLOOR) {
         throw new Error(`players: ${year} has ${n} rows (floor ${CLASS_ROW_FLOOR}) — refusing a partial read`);

@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useState, useRef, useMemo, useCallback, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { Player, SearchIndexEntry } from "@/lib/sheets";
-import { VALID_DRAFT_YEARS, CURRENT_DRAFT_YEAR, DEFAULT_LANDING_YEAR } from "@/lib/draftYears";
+import { VALID_DRAFT_YEARS, CURRENT_DRAFT_YEAR, DEFAULT_LANDING_YEAR, isPreDraft } from "@/lib/draftYears";
 import { TEAM_COLORS, SCHOOL_COLORS, teamDotColors, sameTeam, resolveTeamName } from "@/lib/chartConstants";
 import { generateBaseSlug } from "@/lib/slugs";
 import { posRankMap } from "@/lib/twinData";
@@ -502,6 +502,7 @@ function Act1HoverCard({ player, x, y, posRank }: TooltipState & { posRank: numb
   const creditLine =
     src?.startsWith("Wide Left") ? "Consensus: Wide Left (Arif Hasan)" :
     src?.startsWith("Jack")      ? "Consensus: Jack Lichtenstein (derivative)" :
+    src?.startsWith("Sam Teets") ? "Provisional: Sam Teets board" :
                                    null;
 
   return (
@@ -915,8 +916,11 @@ export default function DraftChart({ year = 2026, initialPosition, initialStepId
 
   // 'act3' is a synthetic beat-3 step id not in getJourneySteps — its mode comes
   // from act3Mode above; everything else falls through to the step's own mode.
-  const chartMode: ChartMode =
-    currentStepId === 'act3' ? act3Mode : (currentStep?.mode ?? 'projection');
+  // A pre-draft class only has The Board, whatever the URL or a stale step says.
+  const preDraft = isPreDraft(selectedYear);
+  const chartMode: ChartMode = preDraft
+    ? 'projection'
+    : currentStepId === 'act3' ? act3Mode : (currentStep?.mode ?? 'projection');
 
   // A "field" mode is any of the three Act-3 beat-3 fields (resolved/pending/floor).
   const isFieldMode = chartMode === 'verdict' || chartMode === 'pending' || chartMode === 'floor';
@@ -1197,7 +1201,7 @@ export default function DraftChart({ year = 2026, initialPosition, initialStepId
       // resolved default class (there is no money ladder to teach otherwise). Acts 1–2 stay
       // in place on whatever class the user is reading.
       let year = selectedYearRef.current;
-      if (beat >= 3 && act3ModeRef.current !== 'verdict' && year !== DEFAULT_LANDING_YEAR) {
+      if (((beat >= 3 && act3ModeRef.current !== 'verdict') || (beat >= 2 && isPreDraft(year))) && year !== DEFAULT_LANDING_YEAR) {
         year = DEFAULT_LANDING_YEAR;
         setSelectedYear(year);
         router.replace(yearHref(year), { scroll: false });
@@ -2383,6 +2387,7 @@ export default function DraftChart({ year = 2026, initialPosition, initialStepId
   }, [commitOneToTwo, commitTwoToThree]);
 
   const handleTransportPlay = useCallback(() => {
+    if (preDraft) return;
     hints.recordInteraction('play'); // funnel: hint_clicked if a play pulse was pending
     setPaused(false);
     // Act 1 → run the EXISTING projected→drafted (1→2) animation.
@@ -2396,7 +2401,7 @@ export default function DraftChart({ year = 2026, initialPosition, initialStepId
       cancelOneToTwo(); // sanitize before leaving the act (no zombie rides into Act 3)
       startTwoToThree();
     }
-  }, [animateToStep, cancelOneToTwo, chartMode, currentStep, currentStepId, hints, startTwoToThree]);
+  }, [animateToStep, cancelOneToTwo, chartMode, currentStep, currentStepId, hints, startTwoToThree, preDraft]);
 
   const handleTransportPause = useCallback(() => {
     if (!isAnimatingRef.current) return;
@@ -2497,7 +2502,7 @@ export default function DraftChart({ year = 2026, initialPosition, initialStepId
     if (mark) return;                     // already fired or cancelled this session
     const armable =
       !loading && !error && players.length > 0 &&
-      chartMode === "projection" && !isAnimating && !prefersReduced.current;
+      chartMode === "projection" && !preDraft && !isAnimating && !prefersReduced.current;
     if (!armable) return;
 
     autoplayArmedRef.current = true;      // countdown starts now, once per mount
@@ -2609,6 +2614,7 @@ export default function DraftChart({ year = 2026, initialPosition, initialStepId
     // While the tour is open the journey-bar discs JUMP the tour to that beat (§10.5), not
     // the live engine nav.
     if (tourRef.current.open) { tourRef.current.goto(beat); return; }
+    if (beat !== 1 && isPreDraft(selectedYear)) return; // not drafted yet
     setIsPlaying(false);
     // Click beat = start; click again while animating = skip (Part 3 skip path).
     if (isAnimatingRef.current) {
@@ -2624,7 +2630,7 @@ export default function DraftChart({ year = 2026, initialPosition, initialStepId
     cancelOneToTwo(); // sanitize before leaving for Act 3 (no zombie chapter state)
     cancelTwoToThree();
     setCurrentStepId('act3');
-  }, [animateToStep, handleTransportSkip, cancelOneToTwo, cancelTwoToThree]);
+  }, [animateToStep, handleTransportSkip, cancelOneToTwo, cancelTwoToThree, selectedYear]);
 
   // §2 — CONTEXT-AWARE ENTRY. "How to read" opens on the beat that matches the act the user
   // is CURRENTLY viewing, never forcing an Act-2/Act-3 reader back through Act 1 (the exact
