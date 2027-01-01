@@ -52,3 +52,6 @@ public/data/search-index.json
 
 # Local-only rows for the not-yet-drafted class (never committed: early boards aren't ours)
 data/beta/
+
+# Local-only season dry run (scripts/build_season_rows.py)
+data/dryrun/
