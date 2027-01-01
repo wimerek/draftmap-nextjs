@@ -663,15 +663,15 @@ export default function Scoreboard({
       }))}
     />
   );
-  // Act 3 pending: two-part [ still in league · couldn't stick ] — verdicts aren't
+  // Act 3 pending: two-part [ enough snaps to rank · too few snaps ] — verdicts aren't
   // resolved yet, so NOT the tier strip (build-pass clarification B). Wording matches
-  // the pending hero ("STILL IN THE LEAGUE: X of N"); window-still-open language.
+  // the pending hero ("ENOUGH SNAPS TO RANK: X of N"); window-still-open language.
   const pendingStrip = (
     <ProportionStrip
       total={stats.N}
-      subLabel={`${stats.stillInLeagueCount} still in · ${stats.couldntStickCount} too few snaps`}
+      subLabel={`${stats.stillInLeagueCount} ranked · ${stats.couldntStickCount} too few snaps`}
       segments={[
-        { key: "still", label: "still in league", count: stats.stillInLeagueCount, color: STRIP_STILL_COLOR },
+        { key: "still", label: "enough snaps to rank", count: stats.stillInLeagueCount, color: STRIP_STILL_COLOR },
         { key: "couldnt", label: "too few snaps", count: stats.couldntStickCount, color: STRIP_COULDNT_COLOR },
       ]}
     />
@@ -859,7 +859,7 @@ export default function Scoreboard({
     // ── State 6: Act 3 rest — PENDING ───────────────────────────────────────────
     caption = (
       <>
-        <div className="sb-statelabel sb-x-fade">STILL IN THE LEAGUE</div>
+        <div className="sb-statelabel sb-x-fade">ENOUGH SNAPS TO RANK</div>
         <div className="sb-herofig sb-x-fade"><span className="sb-num"><CountUp n={stats.stillInLeagueCount} animate={animateCount} /></span> <DenomFigure n={stats.N} /></div>
         <div className="sb-def sb-x-fade"><span className="sb-num">{stats.becameStartersCount}</span> became starters so far</div>
         <div className="sb-util">second-contract window through {selectedYear + 5}</div>
