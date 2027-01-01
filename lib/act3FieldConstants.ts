@@ -149,6 +149,9 @@ export const ACT3_TAB_DX    = 10;   // gap from node right edge to the tab bar
  *  closer, the LABEL nudges outward with a hairline connector — the NODE never
  *  distorts ("position approximate, membership exact"). */
 export const ACT3_TAB_MIN_PITCH = 32;
+// Highest a wall tab's center may sit: keeps the first label clear of the money axis
+// title when the top bands are empty (pending classes).
+export const ACT3_TAB_MIN_Y = 46;
 
 // ════════════════════════════════════════════════════════════════════════════
 //  3. DOTS + THREADS

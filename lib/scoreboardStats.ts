@@ -100,17 +100,12 @@ function inUniverse(p: Player): boolean {
 }
 
 /**
- * The COULDN'T STICK strip predicate (pending field). A pending dot is routed to the
- * strip when the usage waterfall lands it there — i.e. it is NOT ST-primary AND NOT
- * (qualified with a real percentile). Mirrors the too-few-snaps strip membership the
- * Act-3 field applies, so the slot's COULDN'T STICK / STILL-IN-LEAGUE counts can never
- * disagree with the strip edge-tab (ruling 2 + #4).
+ * The COULDN'T STICK strip predicate (pending field). Reads the same flag the Act-3
+ * field uses to place a dot in the too-few-snaps strip (computeAct3FieldLayout), so
+ * the slot's counts can never disagree with the strip edge-tab (ruling 2 + #4).
  */
 function isStripDot(p: Player): boolean {
-  const u = p.usage;
-  if (u && u.stPrimary) return false;                                  // step 1
-  if (u && u.qualified && u.careerUsagePercentile != null) return false; // step 2
-  return true;                                                          // step 3 → strip
+  return p.usage?.stripMember ?? true;
 }
 
 // ── Derived stats ──────────────────────────────────────────────────────────────

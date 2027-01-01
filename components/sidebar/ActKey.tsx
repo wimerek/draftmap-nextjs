@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import type { ChartMode } from "@/lib/dataAvailability";
+import { yearsLaterLabel, type ChartMode } from "@/lib/dataAvailability";
 import { AwardGlyphMark } from "@/components/chart/AwardGlyphMark";
 
 /**
@@ -259,9 +259,10 @@ function Act3Body({ state }: { state: Act3State }) {
 // ── Main ────────────────────────────────────────────────────────────────────
 
 export default function ActKey({
-  chartMode, showLines, onShowLinesToggle,
+  chartMode, draftYear, showLines, onShowLinesToggle,
 }: {
   chartMode?: ChartMode;
+  draftYear: number;
   showLines: boolean;
   onShowLinesToggle: () => void;
 }) {
@@ -290,7 +291,7 @@ export default function ActKey({
     <section className="sb-key" aria-label="Map key">
       {/* Stacked, gold-ruled header: gold top rule → gold act eyebrow → title. */}
       <div className="sb-key-header">
-        <span className="sb-key-eyebrow">{ACT_NAME[shown]}</span>
+        <span className="sb-key-eyebrow">{shown === 3 ? yearsLaterLabel(draftYear) : ACT_NAME[shown]}</span>
         <span className="sb-key-title">Reads &amp; Keys</span>
       </div>
       <div className={`sb-key-body${visible ? "" : " sb-key-body--hidden"}`}>

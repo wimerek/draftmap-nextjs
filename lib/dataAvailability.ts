@@ -35,6 +35,26 @@ const DATA_START_YEAR = 2018
 // NEXT_PUBLIC_DRYRUN_SEASON is a local-only preview of a season not yet in the Sheet.
 const DATA_END_YEAR = Number(process.env.NEXT_PUBLIC_DRYRUN_SEASON) || 2025
 
+const WINDOW_WORDS = ['season', 'two seasons', 'three seasons', 'four seasons']
+
+// Seasons of a class's four-year window that have been played. A class with none
+// yet (the floor screen) keeps the full four-year framing.
+function windowYears(draftYear: number): number {
+  const played = DATA_END_YEAR - draftYear + 1
+  return played >= 1 && played < 4 ? played : 4
+}
+
+/** Act III name for a class: "1 Year Later" up to "4 Years Later". */
+export function yearsLaterLabel(draftYear: number): string {
+  const n = windowYears(draftYear)
+  return n === 1 ? '1 Year Later' : `${n} Years Later`
+}
+
+/** "first season" up to "first four seasons". */
+export function windowPhrase(draftYear: number): string {
+  return `first ${WINDOW_WORDS[windowYears(draftYear) - 1]}`
+}
+
 export function getClassAvailability(draftYear: number): ClassDataAvailability {
   const seasonsAvailable: number[] = []
   const firstAvailable = Math.max(draftYear, DATA_START_YEAR)

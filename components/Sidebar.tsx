@@ -32,6 +32,7 @@ export interface SidebarProps {
   showLines: boolean;
   onShowLinesToggle: () => void;
   chartMode?: ChartMode;
+  draftYear: number;
   availableTeams: string[];
   availableSchools: string[];
   hasActiveFilters: boolean;
@@ -212,6 +213,7 @@ export default function Sidebar(props: SidebarProps) {
     liveMode, onLiveModeToggle,
     showLines, onShowLinesToggle,
     chartMode,
+    draftYear,
     availableTeams, availableSchools,
     hasActiveFilters,
     litCount, totalCount,
@@ -350,6 +352,7 @@ export default function Sidebar(props: SidebarProps) {
             <div className="sb-rail-key-popover" role="dialog" aria-label="Reads & Keys" style={{ top: keyPopTop }}>
               <ActKey
                 chartMode={chartMode}
+                draftYear={draftYear}
                 showLines={showLines}
                 onShowLinesToggle={onShowLinesToggle}
               />
@@ -643,6 +646,7 @@ export default function Sidebar(props: SidebarProps) {
       {!collapsed && (
         <ActKey
           chartMode={chartMode}
+          draftYear={draftYear}
           showLines={showLines}
           onShowLinesToggle={onShowLinesToggle}
         />

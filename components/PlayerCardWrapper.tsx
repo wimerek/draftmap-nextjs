@@ -5,6 +5,7 @@ import Image from 'next/image'
 import PlayerCard from '@/components/PlayerCard'
 import posthog, { POSTHOG_KEY } from '@/lib/posthog'
 import type { Player } from '@/lib/sheets'
+import { yearsLaterLabel } from '@/lib/dataAvailability'
 
 interface Props {
   player: Player
@@ -23,7 +24,7 @@ function capture(event: string, props: Record<string, unknown>) {
 
 export default function PlayerCardWrapper({ player, players, journeyHref, slug }: Props) {
   const ctaTitle = `See ${player.name} on the ${player.draft_year} draft map`
-  const ctaSub = 'The board · Draft day · 4 years later'
+  const ctaSub = `The board · Draft day · ${yearsLaterLabel(player.draft_year).toLowerCase()}`
   const onCta = (placement: 'mast' | 'foot') => () =>
     capture('player_page_cta', { placement, slug, href: journeyHref })
 
