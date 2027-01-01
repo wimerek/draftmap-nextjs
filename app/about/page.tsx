@@ -19,8 +19,7 @@ export const metadata: Metadata = {
   },
 };
 
-// ISR — the flow aggregation is cached for a day in the data layer.
-export const revalidate = 86400;
+// Prebuilt — the flow aggregation runs at build time and refreshes on the next deploy.
 
 const heading = { fontFamily: "Oswald, sans-serif", fontWeight: 600, letterSpacing: "0.01em" } as const;
 

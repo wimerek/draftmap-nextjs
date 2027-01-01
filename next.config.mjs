@@ -1,5 +1,18 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  experimental: {
+    // The Sheet snapshot (data/snapshot/*.csv, written by the prebuild script) is read with
+    // fs at request time by any route that still renders on demand. fs reads are not
+    // auto-traced into serverless functions, so list them. If a route misses the file the
+    // data layer falls back to a live Sheet fetch, so this is belt and braces.
+    outputFileTracingIncludes: {
+      '/api/**/*': ['./data/snapshot/**/*'],
+      '/players/**/*': ['./data/snapshot/**/*'],
+      '/draft/**/*': ['./data/snapshot/**/*'],
+      '/about': ['./data/snapshot/**/*'],
+      '/sitemap.xml': ['./data/snapshot/**/*'],
+    },
+  },
   // Images from external domains can be added here when needed
   // images: { remotePatterns: [] },
 

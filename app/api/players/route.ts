@@ -13,7 +13,7 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { fetchPlayers } from "@/lib/sheets";
+import { fetchPlayers, fetchPlayersFresh } from "@/lib/sheets";
 
 // Default revalidation for ISR — 5 minutes
 export const revalidate = 300;
@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
     const isLive = searchParams.get("live") === "1";
 
     // Fetch all players from Airtable (paginated, server-side)
-    const players = await fetchPlayers(year);
+    const players = isLive ? await fetchPlayersFresh(year) : await fetchPlayers(year);
 
     const response = NextResponse.json(players);
 

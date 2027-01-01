@@ -8,6 +8,9 @@ interface Props {
   params: { year: string };
 }
 
+// Only the listed years exist; anything else is a static 404.
+export const dynamicParams = false;
+
 export async function generateStaticParams() {
   return VALID_DRAFT_YEARS.map((year) => ({ year: String(year) }));
 }

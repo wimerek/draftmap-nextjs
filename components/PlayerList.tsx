@@ -19,6 +19,7 @@ import type { Player } from "@/lib/sheets";
 import { VALID_DRAFT_YEARS } from "@/lib/draftYears";
 import { fmtHeight, ALL_POSITIONS } from "@/lib/utils";
 import { generateBaseSlug } from "@/lib/slugs";
+import { loadClassPlayers } from "@/lib/staticData";
 import { cardPositionalRangeData } from "@/lib/chartConstants";
 
 interface PlayerListProps {
@@ -113,9 +114,8 @@ export default function PlayerList({ year = 2026, slugByPid }: PlayerListProps) 
   }, [year, router]);
 
   useEffect(() => {
-    fetch(`/api/players?year=${year}`)
-      .then(res => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
-      .then((data: Player[]) => { setPlayers(data); setLoading(false); })
+    loadClassPlayers<Player[]>(year)
+      .then((data) => { setPlayers(data); setLoading(false); })
       .catch(err => { setError(err.message); setLoading(false); });
   }, [year]);
 

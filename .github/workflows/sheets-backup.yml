@@ -51,6 +51,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Refresh the row-count baseline the build compares against (fails first if a tab shrank >10%).
+      - name: Update snapshot baseline
+        env:
+          SHEETS_SPREADSHEET_ID: ${{ secrets.SHEETS_SPREADSHEET_ID }}
+        run: npx tsx scripts/fetch-sheet-snapshot.ts --update-baseline
+
       - name: Regenerate outcome-scores.json
         env:
           SHEETS_SPREADSHEET_ID: ${{ secrets.SHEETS_SPREADSHEET_ID }}
@@ -68,7 +74,7 @@ jobs:
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add data/backups/ data/outcome-scores.json data/search-index.json
+          git add data/backups/ data/outcome-scores.json data/search-index.json data/snapshot-baseline.json
           if git diff --cached --quiet; then
             echo "No changes to commit — backup, outcome scores and search index match previous snapshot."
           else

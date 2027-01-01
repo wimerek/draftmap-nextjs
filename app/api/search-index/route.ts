@@ -13,9 +13,8 @@
 import { NextResponse } from "next/server";
 import { fetchSearchIndex } from "@/lib/sheets";
 
-// Names + picks are stable minute-to-minute; the teleport loads the full fresh class
-// on arrival regardless, so a 5-minute window is plenty.
-export const revalidate = 300;
+// Production reads the static public/data/search-index.json instead (lib/staticData.ts);
+// this route is the dev-server fallback. The index is a build-time snapshot, so no revalidate.
 
 export async function GET() {
   try {

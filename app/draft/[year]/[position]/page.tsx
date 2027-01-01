@@ -25,9 +25,9 @@ import { buildClassTable, getTableColumns } from '@/lib/classTable';
 import { buildFaqJsonLd, buildDatasetJsonLd, buildBreadcrumbJsonLd } from '@/lib/twinJsonLd';
 import spendBaseline from '@/data/position_spend_baseline.json';
 
-// ISR — see the Vercel build-timeout lesson (2026-06-02, /players/[slug]).
-// generateStaticParams returns every SUPPORTED_TWIN_YEAR × 11; pages render/refresh via ISR.
-export const revalidate = 3600;
+// Fully prebuilt: every SUPPORTED_TWIN_YEAR × 11 position at build time, static 404 for
+// anything else. Refreshes on the next deploy.
+export const dynamicParams = false;
 
 interface Props {
   params: { year: string; position: string };

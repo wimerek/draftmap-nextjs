@@ -1,0 +1,27 @@
+# Rebuilds and redeploys the site by calling the Vercel Deploy Hook. The site is prebuilt, so a
+# Google Sheet change only shows up on the next deploy; this is the scheduled backup for that.
+# To rebuild right now, run this workflow from the Actions tab, or open the hook URL itself.
+# For draft weekend, change the cron to e.g. '*/15 * * * *' for the days it is needed, then back.
+# Setup: docs/refreshing-the-site.md
+name: Rebuild site
+
+on:
+  schedule:
+    - cron: '0 9 * * 1'   # Mondays 09:00 UTC, after the 06:00 UTC weekly backup
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger the Vercel deploy hook
+        env:
+          HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::error::The VERCEL_DEPLOY_HOOK_URL secret is not set. See docs/refreshing-the-site.md"
+            exit 1
+          fi
+          curl -fsS -X POST "$HOOK"
