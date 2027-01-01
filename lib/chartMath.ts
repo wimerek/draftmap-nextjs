@@ -22,7 +22,7 @@ import {
   ACT3_SVG_W, ACT3_SVG_H, ACT3_MAX_PICK, ACT3_MARGIN, ACT3_RIGHT_RAIL,
   ACT3_UDFA_GAP, ACT3_UDFA_W, ACT3_UDFA_SPREAD_PX, ACT3_STRIP_H, ACT3_STRIP_JITTER_PX,
   ACT3_HEADROOM_FRAC, ACT3_WALL_ORDER, ACT3_WALL_NODE_W, ACT3_WALL_GAP,
-  ACT3_THREAD_CP_FRAC, ACT3_BANDS, ACT3_TAB_MIN_PITCH,
+  ACT3_THREAD_CP_FRAC, ACT3_BANDS, ACT3_TAB_MIN_PITCH, ACT3_TAB_MIN_Y,
 } from './act3FieldConstants';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -900,6 +900,7 @@ export function computeAct3FieldLayout(players: Player[], isPending: boolean): A
   }
   // Edge-tab collision: keep ≥ min pitch, LABEL nudges (node never moves). One forward
   // pass pushing each tab down to clear the previous; a tiny node can't pin two tabs.
+  wallNodes[0].tabY = Math.max(wallNodes[0].tabY, ACT3_TAB_MIN_Y);
   for (let i = 1; i < wallNodes.length; i++) {
     const prev = wallNodes[i - 1].tabY;
     const n = wallNodes[i];

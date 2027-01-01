@@ -24,6 +24,7 @@
  */
 
 import type { CSSProperties } from "react";
+import { yearsLaterLabel } from "@/lib/dataAvailability";
 
 export interface JourneyBarV3Props {
   /** 1, 2, or 3 — which beat is currently active. */
@@ -31,6 +32,8 @@ export interface JourneyBarV3Props {
   onSelectBeat: (beat: 1 | 2 | 3) => void;
   /** Pre-draft class: Draft Day and 4 Years Later haven't happened. */
   boardOnly?: boolean;
+  /** Selected class; beat III counts the seasons it has actually played. */
+  draftYear: number;
 }
 
 const BEATS: Array<{ n: 1 | 2 | 3; roman: string; title: string; teach: string; teachShort: string }> = [
@@ -53,7 +56,7 @@ function centerPct(n: 1 | 2 | 3): number {
   return n === 1 ? SPINE_INSET : n === 2 ? 50 : 100 - SPINE_INSET;
 }
 
-export default function JourneyBarV3({ activeBeat, onSelectBeat, boardOnly }: JourneyBarV3Props) {
+export default function JourneyBarV3({ activeBeat, onSelectBeat, boardOnly, draftYear }: JourneyBarV3Props) {
   // Lit spine: from the first disc's center to the active disc's center. Act I → 0
   // (the active disc itself marks the start); II → 50−inset; III → 100−2·inset.
   const litWidthPct = centerPct(activeBeat) - SPINE_INSET;
@@ -97,7 +100,7 @@ export default function JourneyBarV3({ activeBeat, onSelectBeat, boardOnly }: Jo
                 {b.roman}
               </span>
               <span className="jbv3-beat-text">
-                <span className="jbv3-beat-title">{b.title}</span>
+                <span className="jbv3-beat-title">{b.n === 3 ? yearsLaterLabel(draftYear).toUpperCase() : b.title}</span>
                 {/* Both teach strings rendered; the container-query ladder (globals.css) picks
                     which shows at a given container width. Full ≥600 · short 380–600 · none <380. */}
                 <span className="jbv3-beat-teach jbv3-beat-teach--full">{b.teach}</span>

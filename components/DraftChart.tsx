@@ -22,7 +22,7 @@ import {
   type ChartView,
   type PickValueEntry,
 } from "@/lib/chartMath";
-import { getJourneySteps, type ChartMode } from "@/lib/dataAvailability";
+import { getJourneySteps, windowPhrase, type ChartMode } from "@/lib/dataAvailability";
 import { selectClassState } from "@/lib/classMaturity";
 import { useFirstSessionHints } from "@/lib/useFirstSessionHints";
 import { useHowToReadTour, type LiveBeat } from "@/lib/useHowToReadTour";
@@ -240,7 +240,7 @@ function VerdictHoverCard({ player, x, y, neverCount }: TooltipState & { neverCo
         <>
           <strong style={{ color: ivory }}>{tier}</strong>
           <span style={{ color: "rgba(245,240,232,0.7)" }}>
-            {" "}· {ordinal(usage.windowUsagePercentile)} pct usage · first four seasons
+            {" "}· {ordinal(usage.windowUsagePercentile)} pct usage · {windowPhrase(player.draft_year)}
           </span>
         </>
       );
@@ -249,7 +249,7 @@ function VerdictHoverCard({ player, x, y, neverCount }: TooltipState & { neverCo
       const sharePct = usage.windowUsage != null ? `${Math.round(usage.windowUsage * 100)}% snaps` : "—";
       block3 = (
         <span style={{ color: "rgba(245,240,232,0.7)" }}>
-          {sharePct} · too few snaps to rank · first four seasons
+          {sharePct} · too few snaps to rank · {windowPhrase(player.draft_year)}
         </span>
       );
     }
@@ -2755,6 +2755,7 @@ export default function DraftChart({ year = 2026, initialPosition, initialStepId
     showLines,
     onShowLinesToggle: handleShowLinesToggle,
     chartMode,
+    draftYear: selectedYear,
     availableTeams,
     availableSchools,
     hasActiveFilters,
