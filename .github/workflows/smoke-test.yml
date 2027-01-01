@@ -1,0 +1,27 @@
+# One-click check of the live site: Actions tab -> "Smoke test" -> "Run workflow".
+name: Smoke test
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Site to check
+        required: false
+        default: https://draftmap.app
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check the site
+        env:
+          SITE_URL: ${{ inputs.url }}
+        run: node scripts/smoke-test.mjs
